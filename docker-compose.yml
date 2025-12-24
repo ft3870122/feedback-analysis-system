@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  python-app:
+    build: ./python-app
+    container_name: feedback-python-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    volumes:
+      - ./python-app/app:/app/app
+      - ./python-app/scripts:/app/scripts
+    command: python -m app.main
+    restart: unless-stopped
+    networks:
+      - feedback-network
+
+  postgres:
+    build: ./postgres
+    container_name: feedback-postgres
+    environment:
+      POSTGRES_DB: feedback_analysis
+      POSTGRES_USER: feedback_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./postgres/pg_vectors.sql:/docker-entrypoint-initdb.d/pg_vectors.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U feedback_user -d feedback_analysis"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - feedback-network
+
+volumes:
+  postgres_data:
+
+networks:
+  feedback-network:
+    driver: bridge
